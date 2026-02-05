@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kuis Sambung Ayat Al-Balad</title>
+    <style>
+        :root { --primary: #2c3e50; --success: #27ae60; --danger: #e74c3c; }
+        body { font-family: 'Arial', sans-serif; background-color: #ecf0f1; text-align: center; padding: 20px; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        .hidden { display: none; }
+        .soal-teks { font-size: 26px; margin: 20px 0; direction: rtl; line-height: 1.6; color: var(--primary); }
+        .opsi-container { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; direction: rtl; }
+        button { padding: 15px; font-size: 18px; border-radius: 8px; border: 1px solid #ddd; cursor: pointer; transition: 0.3s; }
+        button.opsi:hover { background-color: #f8f9fa; border-color: var(--success); }
+        .btn-utama { background-color: var(--success); color: white; border: none; width: 100%; }
+        input { width: 90%; padding: 12px; margin-bottom: 20px; border-radius: 5px; border: 1px solid #ccc; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: center; }
+        th { background: var(--primary); color: white; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="login-page">
+        <h2 style="color: var(--primary);">Kuis Sambung Ayat</h2>
+        <p>Surah Az-Zumar Ayat 53</p>
+        <input type="text" id="username" placeholder="Masukkan Nama Lengkap">
+        <button class="btn-utama" onclick="mulaiKuis()">Masuk & Kerjakan</button>
+    </div>
+
+    <div id="quiz-page" class="hidden">
+        <div style="display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 10px;">
+            <span>Soal: <span id="nomor-soal">1</span>/20</span>
+            <span>Skor: <span id="skor-live">0</span></span>
+        </div>
+        <hr>
+        <div class="soal-teks" id="teks-soal">Lā uqsimu...</div>
+        <div class="opsi-container" id="container-opsi"></div>
+    </div>
+
+    <div id="admin-page" class="hidden">
+        <h2>Rekap Nilai Siswa</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Nama Siswa</th>
+                    <th>Skor Akhir</th>
+                </tr>
+            </thead>
+            <tbody id="tabel-nilai"></tbody>
+        </table>
+        <br>
+        <button onclick="window.location.hash = ''">Log Out</button>
+        <button onclick="hapusData()" style="background: var(--danger); color: white;">Reset Semua Data</button>
+    </div>
+</div>
+
+<script>
+    // Bank Soal: Potongan Surat Az-Zumar Ayat 53
+    // Bunyi Ayat: "قُلْ يَا عِبَادِيَ الَّذِينَ أَسْرَفُوا عَلَىٰ أَنْفُسِهِمْ لَا تَقْنَطُوا مِنْ رَحْمَةِ اللَّهِ ۚ إِنَّ اللَّهَ يَغْفِرُ الذُّنُوبَ جَمِيعًا ۚ إِنَّهُ هُوَ الْغَفُورُ الرَّحِيمُ"
+    
+    const bankSoal = [
+        { q: "قُلْ يَا عِبَادِيَ...", a: "الَّذِينَ أَسْرَفُوا", o: ["الَّذِينَ أَسْرَفُوا", "الَّذِينَ آمَنُوا"] },
+        { q: "أَسْرَفُوا عَلَىٰ...", a: "أَنْفُسِهِمْ", o: ["أَنْفُسِهِمْ", "أَهْلِهِمْ"] },
+        { q: "لَا تَقْنَطُوا مِنْ...", a: "رَحْمَةِ اللَّهِ", o: ["رَحْمَةِ اللَّهِ", "عَذَابِ اللَّهِ"] },
+        { q: "إِنَّ اللَّهَ يَغْفِرُ...", a: "الذُّنُوبَ جَمِيعًا", o: ["الذُّنُوبَ جَمِيعًا", "الظُّلْمَ كُلَّهُ"] },
+        { q: "إِنَّهُ هُوَ الْغَفُورُ...", a: "الرَّحِيمُ", o: ["الرَّحِيمُ", "الْحَكِيمُ"] },
+        { q: "قُلْ يَا...", a: "عِبَادِيَ", o: ["عِبَادِيَ", "أَيُّهَا النَّاسُ"] },
+        { q: "الَّذِينَ أَسْرَفُوا عَلَىٰ...", a: "أَنْفُسِهِمْ", o: ["أَنْفُسِهِمْ", "أَعْمَالِهِمْ"] },
+        { q: "لَا تَقْنَطُوا...", a: "مِنْ رَحْمَةِ اللَّهِ", o: ["مِنْ رَحْمَةِ اللَّهِ", "مِنْ فَضْلِ اللَّهِ"] },
+        { q: "إِنَّ اللَّهَ...", a: "يَغْفِرُ الذُّنُوبَ", o: ["يَغْفِرُ الذُّنُوبَ", "يَعْلَمُ مَا تُسِرُّونَ"] },
+        { q: "جَمِيعًا إِنَّهُ...", a: "هُوَ الْغَفُورُ", o: ["هُوَ الْغَفُورُ", "عَلِيمٌ حَكِيمٌ"] },
+        { q: "يَا عِبَادِيَ الَّذِينَ...", a: "أَسْرَفُوا", o: ["أَسْرَفُوا", "اتَّقَوْا"] },
+        { q: "عَلَىٰ أَنْفُسِهِمْ لَا...", a: "تَقْنَطُوا", o: ["تَقْنَطُوا", "تَحْزَنُوا"] },
+        { q: "مِنْ رَحْمَةِ...", a: "اللَّهِ", o: ["اللَّهِ", "الرَّحْمٰنِ"] },
+        { q: "إِنَّ اللَّهَ يَغْفِرُ الذُّنُوبَ...", a: "جَمِيعًا", o: ["جَمِيعًا", "كَثِيرًا"] },
+        { q: "إِنَّهُ هُوَ...", a: "الْغَفُورُ الرَّحِيمُ", o: ["الْغَفُورُ الرَّحِيمُ", "التَّوَّابُ الرَّحِيمُ"] },
+        { q: "قُلْ...", a: "يَا عِبَادِيَ", o: ["يَا عِبَادِيَ", "يَا أَيُّهَا"] },
+        { q: "الَّذِينَ أَسْرَفُوا...", a: "عَلَىٰ أَنْفُسِهِمْ", o: ["عَلَىٰ أَنْفُسِهِمْ", "بِأَنْفُسِهِمْ"] },
+        { q: "رَحْمَةِ اللَّهِ إِنَّ...", a: "اللَّهَ يَغْفِرُ", o: ["اللَّهَ يَغْفِرُ", "اللَّهَ يَعْلَمُ"] },
+        { q: "يَغْفِرُ الذُّنُوبَ...", a: "جَمِيعًا", o: ["جَمِيعًا", "أَجْمَعِينَ"] },
+        { q: "هُوَ الْغَفُورُ...", a: "الرَّحِيمُ", o: ["الرَّحِيمُ", "الْعَظِيمُ"] }
+    ];
+    let currentIdx = 0;
+    let totalScore = 0;
+    let userName = "";
+
+    // Deteksi Admin via URL hash
+    window.onhashchange = checkRoute;
+    function checkRoute() {
+        if(window.location.hash === "#admin") {
+            document.getElementById('login-page').classList.add('hidden');
+            document.getElementById('quiz-page').classList.add('hidden');
+            document.getElementById('admin-page').classList.remove('hidden');
+            renderAdmin();
+        }
+    }
+
+    function mulaiKuis() {
+        userName = document.getElementById('username').value;
+        if(!userName) return alert("Nama harus diisi!");
+        document.getElementById('login-page').classList.add('hidden');
+        document.getElementById('quiz-page').classList.remove('hidden');
+        showQuestion();
+    }
+
+    function showQuestion() {
+        if(currentIdx >= 20) {
+            finishQuiz();
+            return;
+        }
+        const soal = bankSoal[currentIdx];
+        document.getElementById('nomor-soal').innerText = currentIdx + 1;
+        document.getElementById('teks-soal').innerText = soal.q;
+        
+        const containerOpsi = document.getElementById('container-opsi');
+        containerOpsi.innerHTML = "";
+        
+        // Acak opsi
+        const shuffledOpsis = [...soal.o].sort(() => Math.random() - 0.5);
+        shuffledOpsis.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.className = "opsi";
+            btn.innerText = opt;
+            btn.onclick = () => handleAnswer(opt);
+            containerOpsi.appendChild(btn);
+        });
+    }
+
+    function handleAnswer(selected) {
+        if(selected === bankSoal[currentIdx].a) {
+            totalScore += 5;
+        } else {
+            totalScore -= 2.5;
+        }
+        document.getElementById('skor-live').innerText = totalScore;
+        currentIdx++;
+        showQuestion();
+    }
+
+    function finishQuiz() {
+        alert("Kuis Selesai! Skor Akhir Anda: " + totalScore);
+        const history = JSON.parse(localStorage.getItem('albalad_scores') || "[]");
+        history.push({ nama: userName, skor: totalScore });
+        localStorage.setItem('albalad_scores', JSON.stringify(history));
+        location.reload();
+    }
+
+    function renderAdmin() {
+        const data = JSON.parse(localStorage.getItem('albalad_scores') || "[]");
+        const tbody = document.getElementById('tabel-nilai');
+        tbody.innerHTML = data.map(d => `<tr><td>${d.nama}</td><td>${d.skor}</td></tr>`).join('');
+    }
+
+    function hapusData() {
+        if(confirm("Hapus semua record nilai siswa?")) {
+            localStorage.removeItem('albalad_scores');
+            renderAdmin();
+        }
+    }
+
+    checkRoute(); // Jalankan saat awal load
+</script>
+
+</body>
+</html>
